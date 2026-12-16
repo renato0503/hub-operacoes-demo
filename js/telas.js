@@ -328,7 +328,7 @@ const telas = {
         kpi('Confirmados pela equipe', f.manuais, 'Com registro de quem fez'),
         kpi('Exceções', f.excecoes, `${reais(f.valorExcecoes)} pendentes`, f.excecoes ? 'bad' : 'good'),
       ) + cartao('Mesa de conciliação', tabelaMesa(), { sub: 'Amostra dos lançamentos. Resolver uma exceção atualiza os totais.' })
-        + cartao('Conciliação entre setores', fluxo('Vendas', 'Faturamento', 'Caixa', 'Contas a receber'), { sub: 'Depende dos recursos dos bancos e do acesso ao SANTRI, a validar na Fase 1.' });
+        + cartao('Conciliação entre setores', fluxo('Vendas', 'Faturamento', 'Caixa', 'Contas a receber'), { sub: 'Depende dos recursos dos bancos e do acesso ao SANTRI, a validar no diagnóstico.' });
     },
   },
 
@@ -368,11 +368,11 @@ const telas = {
         ['COBLI', 'Rotas e posição dos veículos', selo('A validar')],
         ['Bancos', 'Extratos e cobranças PIX', selo('A definir')],
         ['WhatsApp / e-mail', 'Avisos a clientes e equipe', selo('A definir')],
-      ]), { sub: 'O acesso técnico a cada sistema é confirmado na Fase 1.' }),
+      ]), { sub: 'O acesso técnico a cada sistema é confirmado no diagnóstico.' }),
     ) + cartao('Controles de segurança previstos', fluxo('Login individual', 'Acesso por função', 'Carteira isolada', 'Registro de ações', 'Exportação controlada'))
       + cartao('Dados pessoais e LGPD', aviso('escudo', 'Só o dado necessário', 'Cada informação coletada tem uma finalidade definida')
         + aviso('relogio', 'Prazo para guardar', 'Posição de veículos e mensagens não ficam para sempre')
-        + aviso('pessoas', 'Direitos do cliente', 'Consulta, correção e exclusão com responsável definido'), { sub: 'Regras a definir com a Beira Rio na Fase 1.' }),
+        + aviso('pessoas', 'Direitos do cliente', 'Consulta, correção e exclusão com responsável definido'), { sub: 'Regras a definir com a Beira Rio no diagnóstico.' }),
   },
 
   pipeline: {
@@ -388,14 +388,16 @@ const telas = {
 
   roadmap: {
     titulo: 'Etapas do projeto', tipo: 'proposta',
-    html: () => cartao('Implantação por fases', tabela(['Fase', 'Entrega', 'Nesta demonstração'], [
-      ['1 — Mapeamento e base', 'Fluxos por setor, acessos, segurança e dados do SANTRI', selo('Ilustrado', 'neutral')],
-      ['2 — Primeiros resultados', 'Alertas de estoque, rotas na COBLI e aviso de chegada', selo('Navegável')],
-      ['3 — Comercial unificado', 'Carteira, Mestres de Obras, clientes em risco e fim das planilhas', selo('Navegável em parte')],
-      ['4 — Financeiro', 'Conciliação, PIX e baixa automática', selo('Ilustrado', 'neutral')],
-      ['Virada', 'Testes com os setores, treinamento e entrada em operação', selo('Ilustrado', 'neutral')],
-      ['Expansão', 'Loja online com entrega', selo('Opcional')],
-    ]), { sub: 'Prazos e escopo são confirmados após a Fase 1.' }),
+    html: () => cartao('Primeiro, duas etapas', tabela(['Etapa', 'Entrega', 'Nesta demonstração'], [
+      ['1. Diagnóstico', 'Como cada setor trabalha e o que os sistemas permitem', selo('Ilustrado', 'neutral')],
+      ['2. Instalação do sistema', 'Um login por pessoa e o SANTRI ligado ao sistema; feita uma única vez', selo('Navegável em parte')],
+    ])) + cartao('Depois, os pacotes que vocês escolherem', tabela(['Pacote', 'Entrega', 'Nesta demonstração'], [
+      ['A · Estoque e compras', 'Produtos parados e alertas para Compras', selo('Navegável')],
+      ['B · Entregas', 'Rotas, envio à COBLI e aviso de chegada', selo('Navegável')],
+      ['C · Comercial', 'Carteira, Mestres de Obras, clientes em risco e fim das planilhas', selo('Navegável em parte')],
+      ['D · Financeiro', 'Conciliação, PIX e baixa automática', selo('Ilustrado', 'neutral')],
+      ['E · Loja online', 'Catálogo, pagamento por PIX e pedidos; depende do pacote D', selo('Opcional')],
+    ]), { sub: 'Cada etapa inclui testes com os setores e treinamento. A ordem dos pacotes é de vocês.' }),
   },
 
   simulador: {
@@ -413,7 +415,7 @@ const telas = {
           + campo('reduzRetorno', 'Redução de entregas refeitas', '', '%') + campo('custoHora', 'Custo da hora de trabalho', 'R$', '')
           + campo('reduzHoras', 'Redução da conferência manual', '', '%')}</details>`,
         { sub: 'Os valores são exemplos. Troque pelos da empresa; nada sai deste aparelho.' })}<div id="resultado" class="grid" aria-live="polite">${this.resultado()}</div></div>`
-        + cartao('Como calculamos', `<p class="texto">O custo de hoje soma o dinheiro parado em estoque, as entregas refeitas e as horas de conferência. A economia aplica a cada parte a redução definida nas premissas, que serão conferidas com dados reais na Fase 1.</p>
+        + cartao('Como calculamos', `<p class="texto">O custo de hoje soma o dinheiro parado em estoque, as entregas refeitas e as horas de conferência. A economia aplica a cada parte a redução definida nas premissas, que serão conferidas com dados reais no diagnóstico.</p>
           <p class="texto">O caixa liberado entra uma única vez e não faz parte da economia mensal. Horas liberadas só viram economia se o tempo for reaproveitado. Vendas perdidas e o investimento no projeto não estão na conta.</p>`);
     },
     resultado() {
@@ -427,17 +429,17 @@ const telas = {
 
   fase1: {
     titulo: 'Próximo passo', tipo: 'proposta',
-    html: () => `<div class="fecho"><h2>Comece só pela Fase 1</h2><p>Mapeamos a operação e confirmamos o que SANTRI, COBLI e bancos permitem. Você decide o restante com essas respostas em mãos.</p></div>`
+    html: () => `<div class="fecho"><h2>Comece só pelo diagnóstico</h2><p>Mapeamos a operação e confirmamos o que SANTRI, COBLI e bancos permitem. Você decide o restante com essas respostas em mãos.</p></div>`
       + colunas(
         cartao('O que a Beira Rio recebe', aviso('ficha', 'Mapa de cada setor', 'Compras, comercial, logística e financeiro: como é hoje e como pode ficar')
           + aviso('ligar', 'Resposta sobre as integrações', 'O que é possível com SANTRI, COBLI e bancos, e o que não é')
           + aviso('escudo', 'Regras de acesso', 'Quem pode ver, alterar e exportar cada informação')
           + aviso('dinheiro', 'Custo do problema com dados reais', 'A simulação refeita com os números da empresa')
-          + aviso('calendario', 'Plano das próximas fases', 'Ordem, prazo e investimento de cada etapa')),
+          + aviso('calendario', 'Plano das próximas etapas', 'Ordem, prazo e investimento de cada etapa')),
         cartao('O que precisamos de vocês', aviso('pessoas', 'Uma pessoa por setor', 'Para mostrar como o trabalho é feito')
           + aviso('dados', 'Contatos do SANTRI e da COBLI', 'Para confirmar os acessos técnicos')
           + aviso('caixa', 'As quatro planilhas atuais', 'Para entender o que precisa ser preservado')),
-      ) + cartao('Se algo não for viável, você fica sabendo antes', '<p class="texto">As fases seguintes só começam depois dessa confirmação. O prazo e o investimento da Fase 1 estão na proposta comercial.</p>', { extra: atalho('Ver todas as etapas', 'roadmap') }),
+      ) + cartao('Se algo não for viável, você fica sabendo antes', '<p class="texto">As etapas seguintes só começam depois dessa confirmação. O prazo e o investimento do diagnóstico estão na proposta comercial.</p>', { extra: atalho('Ver todas as etapas', 'roadmap') }),
   },
 
   golive: {
