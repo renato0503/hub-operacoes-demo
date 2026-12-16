@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Beira Rio | Hub de Operações — Demonstração</title>
+  <meta name="description" content="Demonstração navegável com dados fictícios.">
+  <meta name="theme-color" content="#12283f">
+  <meta property="og:title" content="Hub de Operações — Demonstração">
+  <meta property="og:description" content="Demonstração navegável com dados fictícios.">
+  <meta property="og:image" content="https://renato0503.github.io/hub-operacoes-demo/assets/icone-512.png">
+  <link rel="icon" href="assets/icone-192.png">
+  <link rel="apple-touch-icon" href="assets/icone-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="assets/logo-beira-rio.png" width="912" height="305" alt="Beira Rio Construção e Acabamento">
+        <span>Hub de Operações</span>
+        <button type="button" class="botao-menu" id="abrir-menu" data-menu="alternar" aria-label="Abrir ou fechar menu" aria-controls="menu" aria-expanded="false"></button>
+      </div>
+      <nav id="menu" aria-label="Navegação principal"></nav>
+    </aside>
+    <main class="main-content">
+      <header class="topbar">
+        <div><p class="eyebrow" id="data-hoje"></p><h1 id="page-title">Visão geral</h1></div>
+        <div class="top-actions">
+          <label for="role-select">Ver como</label>
+          <select id="role-select"></select>
+          <div class="avatar" id="avatar" aria-hidden="true">DR</div>
+        </div>
+      </header>
+      <p id="faixa" class="faixa"></p>
+      <section id="view" class="view"></section>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <aside id="roteiro" class="roteiro" aria-label="Roteiro da apresentação" aria-live="polite" hidden></aside>
+  <script src="js/icones.js"></script>
+  <script src="js/dados.js"></script>
+  <script src="js/telas.js"></script>
+  <script src="js/roteiro.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

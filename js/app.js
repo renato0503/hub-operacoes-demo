@@ -1,0 +1,317 @@
+// Navegação, perfis e ações da demonstração.
+
+const MENU = [
+  ['', [['overview', 'Visão geral', 'painel'], ['contexto', 'Antes e depois', 'troca']]],
+  ['Compras', [['inventory', 'Estoque & Compras', 'caixa'], ['alerts', 'Motor de alertas', 'sino']]],
+  ['Comercial', [['customers', 'Clientes & Churn', 'pessoas'], ['retention', 'Retenção', 'retorno'], ['crm', 'CRM unificado', 'ficha'], ['commerce', 'E-commerce', 'carrinho']]],
+  ['Logística', [['logistics', 'Painel logístico', 'caminhao'], ['routing', 'Roteirização', 'rota'], ['tracking', 'Telemetria & Geofence', 'alvo']]],
+  ['Financeiro', [['finance', 'Painel financeiro', 'dinheiro'], ['conciliation', 'Conciliação', 'ligar'], ['payments', 'PIX & Baixas', 'qr']]],
+  ['Governança', [['audit', 'Auditoria', 'escudo']]],
+  ['Implantação', [['roadmap', 'Roadmap', 'calendario'], ['foundation', 'Integrações', 'ligar'], ['pipeline', 'Dados do SANTRI', 'dados'], ['golive', 'Testes & Virada', 'bandeira']]],
+];
+
+const $ = seletor => document.querySelector(seletor);
+let telaAtual = 'overview';
+let temporizadorAviso;
+
+function avisar(mensagem, erro = false) {
+  const toast = $('#toast');
+  toast.textContent = mensagem;
+  toast.classList.toggle('erro', erro);
+  toast.classList.add('show');
+  clearTimeout(temporizadorAviso);
+  temporizadorAviso = setTimeout(() => toast.classList.remove('show'), 3500);
+}
+
+function auditar(acao, resultado = 'Permitido') {
+  estado.auditoria.unshift({ hora: hora(), perfil: estado.perfil, acao, resultado });
+}
+
+function desenhar() {
+  const tela = telas[telaAtual];
+  $('#page-title').textContent = tela.titulo;
+  $('#faixa').className = `faixa ${tela.tipo}`;
+  $('#faixa').innerHTML = tela.tipo === 'demo'
+    ? '<b>Demonstração</b> Navegável, com dados fictícios e sem conexão com sistemas reais.'
+    : '<b>Proposta</b> Tela ilustrativa, com dados fictícios. Depende do mapeamento e das integrações.';
+  $('#view').innerHTML = tela.html();
+  document.querySelectorAll('.nav-item').forEach(b => {
+    const ativo = b.dataset.view === telaAtual;
+    b.classList.toggle('active', ativo);
+    if (ativo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  roteiro.atualizar();
+  posicionarCaminhao();
+}
+
+// Antes do aviso o caminhão fica no meio do trajeto; depois, dentro do raio do cliente.
+function posicionarCaminhao() {
+  const caminhao = $('#caminhao');
+  if (!caminhao) return;
+  const trajeto = $('#trajeto');
+  const total = trajeto.getTotalLength();
+  const mover = p => {
+    const { x, y } = trajeto.getPointAtLength(total * p);
+    caminhao.setAttribute('transform', `translate(${x} ${y})`);
+  };
+  const fim = estado.ultimaChegada ? 0.93 : 0.4;
+  const animar = estado.animarChegada && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  estado.animarChegada = false;
+  if (!animar) { mover(fim); return; }
+  const inicio = performance.now();
+  const quadro = t => {
+    if (!caminhao.isConnected) return;
+    const p = Math.min(1, Math.max(0, (t - inicio) / 1800));
+    mover(0.4 + (fim - 0.4) * p);
+    if (p < 1) requestAnimationFrame(quadro);
+  };
+  mover(0.4);
+  requestAnimationFrame(quadro);
+}
+
+function menuAberto(aberto) {
+  document.body.classList.toggle('menu-aberto', aberto);
+  $('#abrir-menu').setAttribute('aria-expanded', String(aberto));
+  $('#abrir-menu').innerHTML = icone(aberto ? 'fechar' : 'menu');
+}
+
+function abrir(tela) {
+  if (!telas[tela]) return;
+  if (!podeVer(tela)) {
+    auditar(`Tentou abrir ${telas[tela].titulo}`, 'Bloqueado');
+    avisar('Seu perfil não tem acesso a esta área.', true);
+    return;
+  }
+  menuAberto(false);
+  if (tela !== telaAtual) history.pushState({ tela }, ''); // o botão voltar do celular volta de tela
+  telaAtual = tela;
+  desenhar();
+  window.scrollTo(0, 0);
+}
+
+function aplicarPerfil(perfil, tela = telaAtual) {
+  estado.perfil = perfil;
+  telaAtual = tela;
+  $('#role-select').value = perfil;
+  $('#avatar').textContent = perfilAtual().iniciais;
+  document.querySelectorAll('.nav-item').forEach(b => { b.hidden = !podeVer(b.dataset.view); });
+  document.querySelectorAll('.nav-group').forEach(g => { g.hidden = !g.querySelector('.nav-item:not([hidden])'); });
+  if (!podeVer(telaAtual)) telaAtual = 'overview';
+  desenhar();
+}
+
+function baixarCarteira() {
+  const linhas = [
+    ['DADOS FICTÍCIOS', `Exportado por ${perfilAtual().usuario}`, hora()],
+    ['Cliente', 'Dias sem comprar', 'Ciclo', 'Receita anual', 'Responsável'],
+    ...clientesVisiveis().map(c => [c.nome, c.dias, c.ciclo, c.receita, c.vendedor]),
+  ];
+  const csv = '﻿' + linhas.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  link.download = 'carteira-demonstracao.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function registrarPagamento(valor) {
+  const f = estado.financeiro;
+  f.pixLiquidados += 1;
+  f.pixLiquidadoValor += valor;
+}
+
+function novoIdPix() {
+  novoIdPix.seq = (novoIdPix.seq || 9000) + 1;
+  return `PIX-${carimboData}-${novoIdPix.seq}`;
+}
+
+// Cada ação altera o estado, registra na auditoria e devolve a mensagem exibida.
+const acoes = {
+  exportar() {
+    if (estado.perfil !== 'Diretoria') {
+      auditar('Tentou exportar a carteira de clientes', 'Bloqueado');
+      return { erro: 'Exportação bloqueada. A tentativa foi registrada na auditoria.' };
+    }
+    baixarCarteira();
+    auditar('Exportou a carteira de clientes');
+    return 'Carteira exportada, com identificação de quem exportou.';
+  },
+
+  gerarRelatorio() {
+    const e = estado.estoque;
+    const total = e.itens.filter(i => i.dias >= e.limiteDias).length;
+    e.notificacoes += 1;
+    e.disparos.unshift({ texto: `Relatório: ${total} item(ns) acima de ${e.limiteDias} dias`, detalhe: 'E-mail simulado', hora: hora() });
+    auditar('Enviou relatório de estoque a Compras');
+    return 'Envio do relatório simulado. Veja em Motor de alertas.';
+  },
+
+  criarTarefa(nome) {
+    const cliente = clientesVisiveis().find(c => c.nome === nome);
+    if (!cliente || cliente.tarefa) return null;
+    cliente.tarefa = true;
+    auditar(`Criou tarefa de contato: ${cliente.nome}`);
+    return `Tarefa criada para ${cliente.vendedor}`;
+  },
+
+  geofence(id) {
+    const rota = estado.rotas.find(r => r.id === Number(id));
+    if (!rota || rota.status === 'Aprovar') return null;
+    if (rota.status === 'Geofence') {
+      estado.duplicidadesBloqueadas += 1;
+      auditar(`Evento repetido ignorado: rota ${rota.id}`);
+      return `O cliente da rota ${rota.id} já foi avisado. Nenhum novo aviso enviado.`;
+    }
+    rota.status = 'Geofence';
+    estado.ultimaChegada = rota.id;
+    estado.animarChegada = true;
+    estado.notificacoes.unshift({ hora: hora(), evento: `Rota ${rota.id} no raio de 2 km`, canal: 'WhatsApp', destino: 'Cliente da próxima parada', status: 'Entregue' });
+    auditar(`Geofence acionado: rota ${rota.id}`);
+    return { ok: `Rota ${rota.id} chegando. Aviso ao cliente simulado.`, mostrar: '.mapa' };
+  },
+
+  resolverExcecao(indice) {
+    const f = estado.financeiro;
+    const item = f.mesa[Number(indice)];
+    if (!item || item.status !== 'Exceção') return null;
+    item.status = 'Conciliado';
+    item.criterio = 'Confirmado pela equipe';
+    f.excecoes -= 1;
+    f.manuais += 1;
+    f.valorExcecoes -= item.valor;
+    auditar(`Resolveu exceção: ${item.ref}`);
+    return `${item.ref} conciliado.`;
+  },
+
+  emitirPix() {
+    const f = estado.financeiro;
+    const id = novoIdPix();
+    f.pix.unshift({ id, valor: 750, titulo: 'Cobrança avulsa', evento: 'Cobrança emitida', status: 'Aguardando' });
+    f.pixEmitidos += 1;
+    f.pixEmitidoValor += 750;
+    auditar(`Emitiu cobrança ${id}`);
+    return 'Cobrança emitida. Agora simule o pagamento.';
+  },
+
+  pagarPix(id) {
+    const pix = estado.financeiro.pix.find(p => p.id === id);
+    if (!pix || pix.status !== 'Aguardando') return null;
+    pix.status = 'Baixado';
+    pix.evento = 'Pagamento confirmado';
+    registrarPagamento(pix.valor);
+    auditar(`Baixa automática: ${id}`);
+    return 'Pagamento identificado e título baixado.';
+  },
+
+  avancarPedido(id) {
+    const pedido = estado.loja.pedidos.find(p => p.id === id);
+    if (!pedido || pedido.etapa >= ETAPAS_PEDIDO.length - 1) return null;
+    pedido.etapa += 1;
+    if (ETAPAS_PEDIDO[pedido.etapa] === 'Entregue') estado.loja.paraEntrega -= 1;
+    auditar(`Pedido ${id}: ${ETAPAS_PEDIDO[pedido.etapa]}`);
+    return `Pedido ${id}: ${ETAPAS_PEDIDO[pedido.etapa]}`;
+  },
+};
+
+const formularios = {
+  salvarRegras(dados) {
+    const novo = Object.fromEntries(['limiteDias', 'coberturaMax', 'rupturaMin'].map(k => [k, Number(dados.get(k))]));
+    if (novo.rupturaMin >= novo.coberturaMax) return { erro: 'A cobertura mínima deve ser menor que a máxima.' };
+    Object.assign(estado.estoque, novo);
+    auditar(`Alterou regras de alerta: ${novo.limiteDias} dias sem giro`);
+    return 'Regras salvas e aplicadas ao estoque.';
+  },
+
+  registrarFollowup(dados) {
+    const cliente = clientesVisiveis().find(c => c.nome === dados.get('cliente'));
+    if (!cliente) return null;
+    estado.followups.unshift({ hora: hora(), cliente: cliente.nome, canal: dados.get('canal'), vendedor: cliente.vendedor });
+    auditar(`Registrou follow-up: ${cliente.nome}`);
+    return 'Follow-up registrado.';
+  },
+
+  enviarRotas(dados) {
+    const ids = dados.getAll('rota').map(Number);
+    if (!ids.length) return { erro: 'Selecione ao menos uma rota.' };
+    estado.rotas.filter(r => ids.includes(r.id) && r.status === 'Aprovar').forEach(r => { r.status = 'Em rota'; });
+    auditar(`Enviou à COBLI: rota(s) ${ids.join(', ')}`);
+    return `${ids.length} rota(s) enviada(s) na simulação. Acompanhe em Telemetria & Geofence.`;
+  },
+
+  comprar(dados) {
+    const l = estado.loja;
+    const f = estado.financeiro;
+    const produto = l.produtos[Number(dados.get('produto'))];
+    const qtd = Number(dados.get('quantidade'));
+    if (!produto || !Number.isInteger(qtd) || qtd < 1) return { erro: 'Informe uma quantidade válida.' };
+    if (qtd > produto.estoque) {
+      auditar(`Compra recusada por falta de saldo: ${produto.nome}`, 'Bloqueado');
+      return { erro: `Saldo insuficiente: restam ${produto.estoque} ${produto.unidade}` };
+    }
+    const total = Math.round(qtd * produto.preco * 100) / 100;
+    const id = `BR-${l.proximoPedido++}`;
+    produto.estoque -= qtd;
+    l.pedidosHoje += 1;
+    l.paraEntrega += 1;
+    l.faturamento += total;
+    l.pedidos.unshift({ id, item: `${qtd} ${produto.unidade} · ${produto.nome}`, total, etapa: 0 });
+    f.pix.unshift({ id: novoIdPix(), valor: total, titulo: id, evento: 'Pagamento confirmado', status: 'Baixado' });
+    f.pixEmitidos += 1;
+    f.pixEmitidoValor += total;
+    registrarPagamento(total);
+    auditar(`Pedido ${id} pago por PIX`);
+    return `Pedido ${id} criado: PIX aprovado e estoque atualizado.`;
+  },
+};
+
+function executar(resultado) {
+  if (!resultado) return;
+  desenhar();
+  if (resultado.erro) avisar(resultado.erro, true); else avisar(resultado.ok || resultado);
+  if (resultado.mostrar) $(resultado.mostrar)?.scrollIntoView({ block: 'center' });
+}
+
+document.addEventListener('click', e => {
+  const alvo = e.target.closest('[data-view], [data-ir], [data-acao], [data-roteiro], [data-menu]');
+  if (!alvo) return;
+  if (alvo.dataset.menu) { menuAberto(!document.body.classList.contains('menu-aberto')); return; }
+  if (alvo.dataset.roteiro) {
+    const passos = { iniciar: () => { reiniciarDados(); roteiro.ir(0); }, voltar: () => roteiro.ir(roteiro.indice - 1), avancar: () => roteiro.ir(roteiro.indice + 1), sair: () => roteiro.sair() };
+    passos[alvo.dataset.roteiro]();
+    return;
+  }
+  if (alvo.dataset.acao) executar(acoes[alvo.dataset.acao](alvo.dataset.valor));
+  else abrir(alvo.dataset.view || alvo.dataset.ir);
+});
+
+document.addEventListener('submit', e => {
+  const nome = e.target.dataset.form;
+  if (!nome) return;
+  e.preventDefault();
+  executar(formularios[nome](new FormData(e.target)));
+});
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menuAberto(false); });
+
+window.addEventListener('popstate', e => {
+  menuAberto(false);
+  if (roteiro.ativo) { roteiro.sair(); return; }
+  const tela = e.state?.tela || 'overview';
+  telaAtual = podeVer(tela) ? tela : 'overview';
+  desenhar();
+});
+
+$('#role-select').addEventListener('change', e => {
+  roteiro.indice = -1; // trocar de perfil à mão encerra o roteiro
+  aplicarPerfil(e.target.value);
+  avisar(`Perfil: ${e.target.value}`);
+});
+
+$('#data-hoje').textContent = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+menuAberto(false);
+$('#menu').innerHTML = MENU.map(([grupo, itens]) => `<div class="nav-group">${grupo ? `<p>${grupo}</p>` : ''}${itens.map(([tela, nome, figura]) => `<button type="button" class="nav-item" data-view="${tela}">${icone(figura)}${texto(nome)}</button>`).join('')}</div>`).join('');
+$('#role-select').innerHTML = Object.keys(PERFIS).map(p => `<option>${p}</option>`).join('');
+aplicarPerfil(estado.perfil);
+
+// Guarda uma cópia para abrir sem internet (só funciona em https).
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
