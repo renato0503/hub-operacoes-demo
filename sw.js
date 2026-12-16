@@ -1,5 +1,5 @@
 // Com internet, busca sempre a versão atual; sem internet, usa a última cópia.
-const CACHE = 'hub-demo-v2';
+const CACHE = 'hub-demo-v3';
 const ARQUIVOS = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'js/icones.js', 'js/dados.js', 'js/telas.js',
   'js/roteiro.js', 'js/app.js', 'assets/logo-beira-rio.png', 'assets/manrope.woff2', 'assets/icone-192.png', 'assets/icone-512.png'];
 

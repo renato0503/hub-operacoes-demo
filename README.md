@@ -30,9 +30,10 @@ python -m http.server 8080 --bind 127.0.0.1
 
 ## Como funciona
 
-- "Iniciar apresentação" conduz por sete passos e indica onde tocar.
+- "Iniciar apresentação" conduz por oito passos e indica onde tocar.
 - O seletor "Ver como" troca o perfil. Cada perfil tem as próprias telas e os próprios dados.
-- As ações mudam os dados em memória e entram na trilha de auditoria. Recarregar a página reinicia a demonstração.
+- As ações mudam os dados em memória e entram no registro de ações. Recarregar a página reinicia a demonstração.
+- "Quanto custa hoje" estima custo e economia com os números digitados. Nada é enviado nem salvo.
 - A faixa no topo separa **Demonstração** (navegável) de **Proposta** (ilustrativa).
 
 ## Limites

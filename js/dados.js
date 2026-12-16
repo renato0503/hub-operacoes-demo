@@ -10,7 +10,7 @@ const PERFIS = {
   'Diretoria': {
     iniciais: 'DR', usuario: 'diretoria@demo',
     telas: ['overview', 'contexto', 'inventory', 'alerts', 'customers', 'retention', 'crm', 'commerce', 'logistics', 'routing',
-      'tracking', 'finance', 'conciliation', 'payments', 'audit', 'foundation', 'pipeline', 'roadmap', 'golive'],
+      'tracking', 'finance', 'conciliation', 'payments', 'audit', 'foundation', 'pipeline', 'roadmap', 'golive', 'simulador', 'fase1'],
   },
   'Gestor de Compras': {
     iniciais: 'GC', usuario: 'compras@demo',
@@ -73,9 +73,9 @@ const estado = {
     { etapa: 'Fechamento', qtd: 17, valor: 151, responsavel: 'Camila R.' },
   ],
 
-  // Ciclo da rota: Aprovar → Em rota (enviada à COBLI) → Geofence (cliente avisado)
+  // Ciclo da rota: Aprovar → Em rota (enviada à COBLI) → Cliente avisado (entrou no raio)
   rotas: [
-    { id: 480, regiao: 'Norte', paradas: 12, carga: 82, janela: '08:00–12:00', status: 'Geofence' },
+    { id: 480, regiao: 'Norte', paradas: 12, carga: 82, janela: '08:00–12:00', status: 'Cliente avisado' },
     { id: 481, regiao: 'Centro', paradas: 11, carga: 77, janela: '08:00–12:00', status: 'Em rota' },
     { id: 482, regiao: 'Centro / Norte', paradas: 14, carga: 86, janela: '08:00–12:00', status: 'Aprovar' },
     { id: 483, regiao: 'Sul / Industrial', paradas: 11, carga: 79, janela: '09:00–13:00', status: 'Aprovar' },
@@ -113,6 +113,12 @@ const estado = {
     ],
   },
 
+  // Valores iniciais de exemplo. Nada do que é digitado sai do aparelho.
+  simulador: {
+    parado: 184000, entregas: 1200, horas: 30,
+    juros: 1.5, liberar: 15, retorno: 5, custoRetorno: 80, reduzRetorno: 30, custoHora: 30, reduzHoras: 40,
+  },
+
   loja: {
     pedidosHoje: 86,
     faturamento: 47820,
@@ -130,11 +136,30 @@ const estado = {
 };
 
 const estadoInicial = structuredClone(estado);
-const reiniciarDados = () => Object.assign(estado, structuredClone(estadoInicial));
+// O simulador fica de fora: os números digitados antes da reunião não se perdem ao iniciar a apresentação.
+const reiniciarDados = () => Object.assign(estado, structuredClone(estadoInicial), { simulador: estado.simulador });
 
 const ETAPAS_PEDIDO = ['PIX aprovado', 'Separação', 'Em rota', 'Entregue'];
 
 // Regras de cálculo
+
+const SEMANAS_POR_MES = 52 / 12;
+
+// Custo de hoje e economia possível, por mês. O caixa liberado entra uma única vez e fica separado.
+function simular(s = estado.simulador) {
+  const pct = v => v / 100;
+  const frentes = [
+    { nome: 'Dinheiro parado em estoque', hoje: s.parado * pct(s.juros), reducao: pct(s.liberar) },
+    { nome: 'Entregas refeitas', hoje: s.entregas * pct(s.retorno) * s.custoRetorno, reducao: pct(s.reduzRetorno) },
+    { nome: 'Horas de conferência manual', hoje: s.horas * SEMANAS_POR_MES * s.custoHora, reducao: pct(s.reduzHoras) },
+  ];
+  return {
+    frentes,
+    hoje: frentes.reduce((t, f) => t + f.hoje, 0),
+    economia: frentes.reduce((t, f) => t + f.hoje * f.reducao, 0),
+    caixa: s.parado * pct(s.liberar),
+  };
+}
 
 // Score demonstrativo: atraso em relação ao ciclo normal de recompra do cliente.
 const scoreChurn = c => Math.min(100, Math.round((c.dias / c.ciclo) * 50));
@@ -155,6 +180,6 @@ const auditoriaVisivel = () => (estado.perfil === 'Diretoria'
   ? estado.auditoria
   : estado.auditoria.filter(a => a.perfil === estado.perfil));
 
-const geofencesHoje = () => estado.rotas.filter(r => r.status === 'Geofence').length;
+const geofencesHoje = () => estado.rotas.filter(r => r.status === 'Cliente avisado').length;
 const rotasPendentes = () => estado.rotas.filter(r => r.status === 'Aprovar');
 const rotasEmCurso = () => estado.rotas.filter(r => r.status === 'Em rota');

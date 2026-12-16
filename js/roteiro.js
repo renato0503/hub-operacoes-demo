@@ -13,7 +13,7 @@ const PASSOS = [
   },
   {
     perfil: 'Diretoria', tela: 'audit', titulo: 'A Diretoria fica sabendo',
-    antes: 'A tentativa aparece na trilha: quem, o quê e quando.',
+    antes: 'A tentativa fica registrada: quem, o quê e quando.',
   },
   {
     perfil: 'Gestor de Compras', tela: 'inventory', alvo: '[data-acao="gerarRelatorio"]', titulo: 'Estoque parado vira alerta',
@@ -31,8 +31,12 @@ const PASSOS = [
     depois: 'O caminhão entrou no raio e o cliente recebeu um único aviso.',
   },
   {
-    perfil: 'Diretoria', tela: 'roadmap', titulo: 'Como começar',
-    antes: 'Começamos pelo mapeamento dos setores e pela validação das integrações.',
+    perfil: 'Diretoria', tela: 'simulador', titulo: 'Quanto isso custa hoje?',
+    antes: 'Troque os exemplos pelos números da empresa e veja a estimativa na hora.',
+  },
+  {
+    perfil: 'Diretoria', tela: 'fase1', titulo: 'O próximo passo é pequeno',
+    antes: 'Primeiro o mapeamento, com respostas antes de qualquer investimento maior.',
   },
 ];
 

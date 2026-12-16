@@ -87,7 +87,7 @@ const indicadoresVisaoGeral = {
       kpi('Minha fila de reativação', c.length, 'Somente a sua carteira'),
       kpi('Receita anual em risco', reais(c.reduce((s, x) => s + x.receita, 0)), 'Clientes da sua fila', 'bad'),
       kpi('Tarefas abertas', c.filter(x => x.tarefa).length, 'Criadas nesta demonstração'),
-      kpi('Follow-ups', followupsVisiveis().length, 'Registrados nesta demonstração'),
+      kpi('Contatos feitos', followupsVisiveis().length, 'Registrados nesta demonstração'),
     ];
   },
   'Financeiro': () => {
@@ -100,9 +100,9 @@ const indicadoresVisaoGeral = {
     ];
   },
   'Logística': () => [
-    kpi('Rotas a aprovar', rotasPendentes().length, 'Sugeridas pelo motor'),
+    kpi('Rotas a aprovar', rotasPendentes().length, 'Sugeridas pelo sistema'),
     kpi('Rotas em curso', rotasEmCurso().length, 'Enviadas à COBLI'),
-    kpi('Geofences acionados', geofencesHoje(), 'Hoje'),
+    kpi('Clientes avisados', geofencesHoje(), 'Hoje'),
     kpi('Entregas no prazo', '92%', 'Dentro da janela combinada', 'good'),
   ],
 };
@@ -128,11 +128,11 @@ const telas = {
         + barra('Parado (90+ dias)', 14, 'R$ 184 mil', 'var(--erro)'),
         { extra: atalho('Ver análise', 'inventory') }) : '';
       const alertas = cartao('Prioridades', prioridades.join(''), { extra: selo(plural(prioridades.length, 'ponto', 'pontos'), 'warn') });
-      const convite = estado.perfil === 'Diretoria' ? `<div class="convite"><div><h2>Conheça em 5 minutos</h2><p>Sete passos, do bloqueio de uma exportação ao aviso de entrega.</p></div>
+      const convite = estado.perfil === 'Diretoria' ? `<div class="convite"><div><h2>Conheça em 5 minutos</h2><p>${PASSOS.length} passos, da proteção dos dados ao custo do problema hoje.</p></div>
         <button type="button" class="action destaque" data-roteiro="iniciar">${icone('play')}Iniciar apresentação</button></div>` : '';
       return convite + kpis(...indicadoresVisaoGeral[estado.perfil]())
         + (estoque ? colunas(estoque, alertas) : alertas)
-        + cartao('Atividade recente', tabelaAuditoria(auditoriaVisivel().slice(0, 4)), { extra: atalho('Abrir auditoria', 'audit') });
+        + cartao('Atividade recente', tabelaAuditoria(auditoriaVisivel().slice(0, 4)), { extra: atalho('Ver registro', 'audit') });
     },
   },
 
@@ -164,12 +164,12 @@ const telas = {
   },
 
   alerts: {
-    titulo: 'Motor de alertas de estoque', tipo: 'demo',
+    titulo: 'Regras de alerta', tipo: 'demo',
     html() {
       const e = estado.estoque;
       const campo = (nome, valor) => `<input type="number" min="1" max="179" required name="${nome}" value="${valor}" aria-label="${nome === 'limiteDias' ? 'Dias sem giro' : nome === 'coberturaMax' ? 'Cobertura máxima em dias' : 'Cobertura mínima em dias'}"> dias`;
       return colunas(
-        cartao('Regras de alerta', `<form data-form="salvarRegras">${tabela(['Regra', 'Parâmetro', 'Quem recebe'], [
+        cartao('Quando avisar', `<form data-form="salvarRegras">${tabela(['Regra', 'Parâmetro', 'Quem recebe'], [
           ['Item sem giro', `A partir de ${campo('limiteDias', e.limiteDias)}`, 'Gestor de Compras'],
           ['Excesso de estoque', `Cobertura acima de ${campo('coberturaMax', e.coberturaMax)}`, 'Compradores'],
           ['Risco de ruptura (curva A)', `Cobertura abaixo de ${campo('rupturaMin', e.rupturaMin)}`, 'Gestor de Compras'],
@@ -182,7 +182,7 @@ const telas = {
   },
 
   customers: {
-    titulo: 'Clientes & Churn', tipo: 'demo',
+    titulo: 'Clientes em risco', tipo: 'demo',
     html() {
       const clientes = clientesVisiveis();
       const { carteira } = perfilAtual();
@@ -201,21 +201,21 @@ const telas = {
   },
 
   retention: {
-    titulo: 'Retenção', tipo: 'demo',
+    titulo: 'Quem contatar', tipo: 'demo',
     html() {
       const clientes = [...clientesVisiveis()].sort((a, b) => scoreChurn(b) - scoreChurn(a));
       const saude = perfilAtual().carteira ? '' : cartao('Saúde da carteira',
         barra('Ativo', 68, '68%', 'var(--verde)') + barra('Atenção', 19, '19%', 'var(--ambar)')
         + barra('Risco alto', 9, '9%', 'var(--erro)') + barra('Inativo', 4, '4%', '#8b98aa'), { sub: '1.246 clientes de exemplo' });
-      return cartao('Quem contatar primeiro', tabela(['Cliente', 'Score', 'Última compra', 'Receita anual', 'Responsável', 'Tarefa'],
+      return cartao('Por ordem de urgência', tabela(['Cliente', 'Urgência', 'Última compra', 'Receita anual', 'Responsável', 'Tarefa'],
         clientes.map(c => [texto(c.nome), selo(`${scoreChurn(c)}/100`, riscoChurn(c) === 'Alto' ? 'risk' : 'warn'), `Há ${c.dias} dias`,
           reais(c.receita), c.vendedor, c.tarefa ? selo('Tarefa criada') : botao('Criar tarefa', 'criarTarefa', { valor: c.nome, secundario: true })])),
-        { sub: 'Score de exemplo: dias sem comprar em relação ao ciclo normal de cada cliente.' }) + saude;
+        { sub: 'Urgência de 0 a 100: dias sem comprar em relação ao ciclo normal de cada cliente.' }) + saude;
     },
   },
 
   crm: {
-    titulo: 'CRM unificado', tipo: 'proposta',
+    titulo: 'Carteira e vendas', tipo: 'proposta',
     html() {
       const { carteira } = perfilAtual();
       const funil = carteira ? estado.funil.filter(f => f.responsavel === carteira) : estado.funil;
@@ -227,7 +227,7 @@ const telas = {
       );
       return topo + cartao('Funil de vendas', tabela(['Etapa', 'Oportunidades', 'Valor', 'Responsável'],
         funil.map(f => [f.etapa, f.qtd, `R$ ${f.valor} mil`, f.responsavel])))
-        + cartao('Registrar follow-up', `<form class="form-linha" data-form="registrarFollowup">
+        + cartao('Registrar contato', `<form class="form-linha" data-form="registrarFollowup">
             <label>Cliente<select name="cliente">${clientesVisiveis().map(c => `<option>${texto(c.nome)}</option>`).join('')}</select></label>
             <label>Contato<select name="canal"><option>Ligação</option><option>WhatsApp</option><option>Visita</option></select></label>
             <button class="action" type="submit">Registrar</button></form>`
@@ -236,7 +236,7 @@ const telas = {
   },
 
   commerce: {
-    titulo: 'E-commerce & Delivery', tipo: 'proposta',
+    titulo: 'Loja online', tipo: 'proposta',
     html() {
       const l = estado.loja;
       const direcao = estado.perfil === 'Diretoria';
@@ -258,14 +258,14 @@ const telas = {
   },
 
   logistics: {
-    titulo: 'Logística', tipo: 'demo',
+    titulo: 'Painel de entregas', tipo: 'demo',
     html: () => kpis(
-      kpi('Rotas a aprovar', rotasPendentes().length, 'Sugeridas pelo motor'),
+      kpi('Rotas a aprovar', rotasPendentes().length, 'Sugeridas pelo sistema'),
       kpi('Rotas em curso', rotasEmCurso().length, 'Enviadas à COBLI'),
-      kpi('Geofences acionados', geofencesHoje(), 'Hoje'),
+      kpi('Clientes avisados', geofencesHoje(), 'Hoje'),
       kpi('Entregas no prazo', '92%', 'Dentro da janela combinada', 'good'),
     ) + colunas(
-      cartao('Do pedido à entrega', mapa() + fluxo('SANTRI', 'Roteirização', 'COBLI', 'Geofence'), { extra: atalho('Aprovar rotas', 'routing') }),
+      cartao('Do pedido à entrega', mapa() + fluxo('Pedido no SANTRI', 'Rota montada', 'Enviada à COBLI', 'Cliente avisado'), { extra: atalho('Aprovar rotas', 'routing') }),
       cartao('Situação agora', aviso('ok', '18 entregas concluídas', 'Hoje · 92% no prazo')
         + aviso('caminhao', `${plural(rotasEmCurso().length, 'rota', 'rotas')} em deslocamento`, 'Posição ilustrativa')
         + aviso('atencao', '1 ocorrência em análise', 'Rota 475 · cliente ausente'), { extra: atalho('Acompanhar', 'tracking') }),
@@ -273,28 +273,28 @@ const telas = {
   },
 
   routing: {
-    titulo: 'Roteirização', tipo: 'demo',
+    titulo: 'Rotas do dia', tipo: 'demo',
     html: () => kpis(
       kpi('Pedidos importados', '86', 'Lote de exemplo'),
       kpi('Rotas a aprovar', rotasPendentes().length, 'Agrupadas por região'),
       kpi('Ocupação média', `${Math.round(estado.rotas.reduce((s, r) => s + r.carga, 0) / estado.rotas.length)}%`, 'Da capacidade dos caminhões'),
       kpi('Paradas previstas', estado.rotas.reduce((s, r) => s + r.paradas, 0), 'Nas rotas abaixo'),
-    ) + `<form data-form="enviarRotas">${cartao('Rotas do dia', tabela(['Rota', 'Região', 'Paradas', 'Carga', 'Janela', 'Status', 'Enviar'],
+    ) + `<form data-form="enviarRotas">${cartao('Rotas sugeridas', tabela(['Rota', 'Região', 'Paradas', 'Carga', 'Janela', 'Status', 'Enviar'],
       estado.rotas.map(r => [`Rota ${r.id}`, r.regiao, r.paradas, `${r.carga}%`, r.janela, selo(r.status),
         r.status === 'Aprovar' ? `<input type="checkbox" name="rota" value="${r.id}" checked aria-label="Selecionar rota ${r.id}">` : 'Enviada'])),
-      { extra: `<button class="action" type="submit" ${rotasPendentes().length ? '' : 'disabled'}>Enviar selecionadas à COBLI</button>`, sub: 'O envio é simulado. Rotas enviadas aparecem em Telemetria & Geofence.' })}</form>`,
+      { extra: `<button class="action" type="submit" ${rotasPendentes().length ? '' : 'disabled'}>Enviar selecionadas à COBLI</button>`, sub: 'O envio é simulado. Rotas enviadas aparecem em Aviso de chegada.' })}</form>`,
   },
 
   tracking: {
-    titulo: 'Telemetria & Geofence', tipo: 'demo',
+    titulo: 'Aviso de chegada', tipo: 'demo',
     html: () => kpis(
       kpi('Rotas em curso', rotasEmCurso().length, 'Enviadas à COBLI'),
-      kpi('Geofences acionados', geofencesHoje(), 'Raio de 2 km'),
+      kpi('Clientes avisados', geofencesHoje(), 'Raio de 2 km'),
       kpi('Avisos enviados', estado.notificacoes.length, 'Um por chegada'),
       kpi('Avisos repetidos evitados', estado.duplicidadesBloqueadas, 'Mesma rota, mesmo evento'),
     ) + colunas(
       cartao('Acompanhamento', mapa() + conversa(), { sub: 'O círculo é o raio de 2 km em volta do cliente.', extra: estado.ultimaChegada ? selo(`Rota ${estado.ultimaChegada}`) : '' }),
-      cartao('Simular chegada', [...rotasEmCurso(), ...estado.rotas.filter(r => r.status === 'Geofence')].map(r => `<div class="linha-acao"><span><b>Rota ${r.id}</b> ${selo(r.status)}</span>${botao('Caminhão se aproxima', 'geofence', { valor: r.id, secundario: true })}</div>`).join(''),
+      cartao('Simular chegada', [...rotasEmCurso(), ...estado.rotas.filter(r => r.status === 'Cliente avisado')].map(r => `<div class="linha-acao"><span><b>Rota ${r.id}</b> ${selo(r.status)}</span>${botao('Caminhão se aproxima', 'geofence', { valor: r.id, secundario: true })}</div>`).join(''),
         { sub: 'Repita na mesma rota: o cliente recebe um único aviso.' }),
     ) + cartao('Avisos ao cliente', tabela(['Horário', 'Evento', 'Canal', 'Destinatário', 'Status'],
       estado.notificacoes.map(n => [n.hora, n.evento, n.canal, texto(n.destino), selo(n.status)]))),
@@ -325,7 +325,7 @@ const telas = {
       return kpis(
         kpi('Lançamentos', f.lancamentos, 'Extrato de exemplo'),
         kpi('Automáticos', f.automaticos, 'Sem intervenção'),
-        kpi('Confirmados pela equipe', f.manuais, 'Com registro na auditoria'),
+        kpi('Confirmados pela equipe', f.manuais, 'Com registro de quem fez'),
         kpi('Exceções', f.excecoes, `${reais(f.valorExcecoes)} pendentes`, f.excecoes ? 'bad' : 'good'),
       ) + cartao('Mesa de conciliação', tabelaMesa(), { sub: 'Amostra dos lançamentos. Resolver uma exceção atualiza os totais.' })
         + cartao('Conciliação entre setores', fluxo('Vendas', 'Faturamento', 'Caixa', 'Contas a receber'), { sub: 'Depende dos recursos dos bancos e do acesso ao SANTRI, a validar na Fase 1.' });
@@ -333,7 +333,7 @@ const telas = {
   },
 
   payments: {
-    titulo: 'PIX & Baixas', tipo: 'proposta',
+    titulo: 'PIX e recebimentos', tipo: 'proposta',
     html() {
       const f = estado.financeiro;
       return kpis(
@@ -349,17 +349,17 @@ const telas = {
   },
 
   audit: {
-    titulo: 'Auditoria', tipo: 'demo',
-    html: () => cartao('Trilha de auditoria', tabelaAuditoria(auditoriaVisivel()),
-      { sub: estado.perfil === 'Diretoria' ? 'Ações de todos os perfis. A trilha recebe as ações feitas nesta demonstração.' : 'Este perfil vê somente os próprios registros.', extra: selo(`${auditoriaVisivel().length} registros`, 'neutral') }),
+    titulo: 'Registro de ações', tipo: 'demo',
+    html: () => cartao('Quem fez o quê', tabelaAuditoria(auditoriaVisivel()),
+      { sub: estado.perfil === 'Diretoria' ? 'Ações de todos os perfis. O registro recebe as ações feitas nesta demonstração.' : 'Este perfil vê somente os próprios registros.', extra: selo(`${auditoriaVisivel().length} registros`, 'neutral') }),
   },
 
   foundation: {
-    titulo: 'Fundação & Integrações', tipo: 'proposta',
+    titulo: 'Integrações e segurança', tipo: 'proposta',
     html: () => colunas(
       cartao('Fluxos a mapear com cada setor', tabela(['Área', 'Fluxo de partida', 'Situação'], [
         ['Compras & Estoque', 'Saldo → giro → alerta → decisão', selo('Planejado')],
-        ['Comercial', 'Cliente → pedido → recorrência → reativação', selo('Planejado')],
+        ['Comercial', 'Cliente → pedido → recompra → contato', selo('Planejado')],
         ['Logística', 'Pedido → rota → entrega → aviso', selo('Planejado')],
         ['Financeiro', 'Título → pagamento → conciliação → baixa', selo('Planejado')],
       ])),
@@ -369,7 +369,7 @@ const telas = {
         ['Bancos', 'Extratos e cobranças PIX', selo('A definir')],
         ['WhatsApp / e-mail', 'Avisos a clientes e equipe', selo('A definir')],
       ]), { sub: 'O acesso técnico a cada sistema é confirmado na Fase 1.' }),
-    ) + cartao('Controles de segurança previstos', fluxo('Login individual', 'Acesso por função', 'Carteira isolada', 'Auditoria', 'Exportação controlada'))
+    ) + cartao('Controles de segurança previstos', fluxo('Login individual', 'Acesso por função', 'Carteira isolada', 'Registro de ações', 'Exportação controlada'))
       + cartao('Dados pessoais e LGPD', aviso('escudo', 'Só o dado necessário', 'Cada informação coletada tem uma finalidade definida')
         + aviso('relogio', 'Prazo para guardar', 'Posição de veículos e mensagens não ficam para sempre')
         + aviso('pessoas', 'Direitos do cliente', 'Consulta, correção e exclusão com responsável definido'), { sub: 'Regras a definir com a Beira Rio na Fase 1.' }),
@@ -387,19 +387,61 @@ const telas = {
   },
 
   roadmap: {
-    titulo: 'Roadmap de implantação', tipo: 'proposta',
-    html: () => cartao('Implantação por fases', tabela(['Fase', 'Entrega', 'Etapas técnicas', 'Nesta demonstração'], [
-      ['1 — Mapeamento e fundação', 'Fluxos por setor, acessos, segurança e dados do SANTRI', 'Sprints 1–2', selo('Ilustrado', 'neutral')],
-      ['2 — Primeiros resultados', 'Alertas de estoque, rotas, COBLI e geofence', 'Sprints 3–5', selo('Navegável')],
-      ['3 — Comercial unificado', 'CRM, Mestres de Obras, churn e fim das planilhas', 'Sprints 6–7', selo('Churn navegável')],
-      ['4 — Financeiro', 'Conciliação, PIX e baixa automática', 'Sprints 8–9', selo('Ilustrado', 'neutral')],
-      ['Virada', 'Testes com os setores, treinamento e entrada em operação', 'Sprint 10', selo('Ilustrado', 'neutral')],
-      ['Expansão', 'E-commerce e delivery', 'Sprint 11', selo('Opcional')],
+    titulo: 'Etapas do projeto', tipo: 'proposta',
+    html: () => cartao('Implantação por fases', tabela(['Fase', 'Entrega', 'Nesta demonstração'], [
+      ['1 — Mapeamento e base', 'Fluxos por setor, acessos, segurança e dados do SANTRI', selo('Ilustrado', 'neutral')],
+      ['2 — Primeiros resultados', 'Alertas de estoque, rotas na COBLI e aviso de chegada', selo('Navegável')],
+      ['3 — Comercial unificado', 'Carteira, Mestres de Obras, clientes em risco e fim das planilhas', selo('Navegável em parte')],
+      ['4 — Financeiro', 'Conciliação, PIX e baixa automática', selo('Ilustrado', 'neutral')],
+      ['Virada', 'Testes com os setores, treinamento e entrada em operação', selo('Ilustrado', 'neutral')],
+      ['Expansão', 'Loja online com entrega', selo('Opcional')],
     ]), { sub: 'Prazos e escopo são confirmados após a Fase 1.' }),
   },
 
+  simulador: {
+    titulo: 'Quanto custa hoje', tipo: 'estimativa',
+    html() {
+      const s = estado.simulador;
+      const campo = (nome, rotulo, antes, depois) => `<label class="campo"><span>${rotulo}</span><span class="entrada">${antes ? `<i>${antes}</i>` : ''}
+        <input type="text" inputmode="decimal" autocomplete="off" data-sim="${nome}" value="${numero(s[nome])}">${depois ? `<i>${depois}</i>` : ''}</span></label>`;
+      return `<div class="grid section-grid simulador">${cartao('Números da empresa',
+        campo('parado', 'Estoque parado há mais de 90 dias', 'R$', '') + campo('entregas', 'Entregas por mês', '', 'entregas')
+        + campo('horas', 'Horas de conferência manual, somando a equipe', '', 'por semana')
+        + `<details><summary>Ajustar premissas</summary>${campo('juros', 'Custo do dinheiro parado', '', '% ao mês')
+          + campo('liberar', 'Estoque parado que pode ser liberado', '', '%')
+          + campo('retorno', 'Entregas que precisam ser refeitas', '', '%') + campo('custoRetorno', 'Custo de cada entrega refeita', 'R$', '')
+          + campo('reduzRetorno', 'Redução de entregas refeitas', '', '%') + campo('custoHora', 'Custo da hora de trabalho', 'R$', '')
+          + campo('reduzHoras', 'Redução da conferência manual', '', '%')}</details>`,
+        { sub: 'Os valores são exemplos. Troque pelos da empresa; nada sai deste aparelho.' })}<div id="resultado" class="grid" aria-live="polite">${this.resultado()}</div></div>`
+        + cartao('Como calculamos', `<p class="texto">O custo de hoje soma o dinheiro parado em estoque, as entregas refeitas e as horas de conferência. A economia aplica a cada parte a redução definida nas premissas, que serão conferidas com dados reais na Fase 1.</p>
+          <p class="texto">O caixa liberado entra uma única vez e não faz parte da economia mensal. Horas liberadas só viram economia se o tempo for reaproveitado. Vendas perdidas e o investimento no projeto não estão na conta.</p>`);
+    },
+    resultado() {
+      const r = simular();
+      const maior = Math.max(...r.frentes.map(f => f.hoje), 1);
+      return `<div class="custo"><span>Custo estimado hoje</span><strong>${reais(r.hoje)}</strong><small>por mês, ou ${reais(r.hoje * 12)} por ano</small></div>`
+        + `<div class="grid dupla">${kpi('Economia possível', reais(r.economia), 'Por mês', 'good')}${kpi('Caixa liberado', reais(r.caixa), 'Uma única vez', 'good')}</div>`
+        + cartao('Onde está o custo', r.frentes.map(f => barra(f.nome, f.hoje / maior * 100, reais(f.hoje))).join(''));
+    },
+  },
+
+  fase1: {
+    titulo: 'Próximo passo', tipo: 'proposta',
+    html: () => `<div class="fecho"><h2>Comece só pela Fase 1</h2><p>Mapeamos a operação e confirmamos o que SANTRI, COBLI e bancos permitem. Você decide o restante com essas respostas em mãos.</p></div>`
+      + colunas(
+        cartao('O que a Beira Rio recebe', aviso('ficha', 'Mapa de cada setor', 'Compras, comercial, logística e financeiro: como é hoje e como pode ficar')
+          + aviso('ligar', 'Resposta sobre as integrações', 'O que é possível com SANTRI, COBLI e bancos, e o que não é')
+          + aviso('escudo', 'Regras de acesso', 'Quem pode ver, alterar e exportar cada informação')
+          + aviso('dinheiro', 'Custo do problema com dados reais', 'A simulação refeita com os números da empresa')
+          + aviso('calendario', 'Plano das próximas fases', 'Ordem, prazo e investimento de cada etapa')),
+        cartao('O que precisamos de vocês', aviso('pessoas', 'Uma pessoa por setor', 'Para mostrar como o trabalho é feito')
+          + aviso('dados', 'Contatos do SANTRI e da COBLI', 'Para confirmar os acessos técnicos')
+          + aviso('caixa', 'As quatro planilhas atuais', 'Para entender o que precisa ser preservado')),
+      ) + cartao('Se algo não for viável, você fica sabendo antes', '<p class="texto">As fases seguintes só começam depois dessa confirmação. O prazo e o investimento da Fase 1 estão na proposta comercial.</p>', { extra: atalho('Ver todas as etapas', 'roadmap') }),
+  },
+
   golive: {
-    titulo: 'Testes & Entrada em operação', tipo: 'proposta',
+    titulo: 'Testes e início', tipo: 'proposta',
     html: () => colunas(
       cartao('O que precisa passar antes da virada', tabela(['Critério', 'Meta'], [
         ['Acesso entre carteiras', 'Todas as tentativas indevidas bloqueadas'],

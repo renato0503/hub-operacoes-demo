@@ -1,14 +1,20 @@
 // Navegação, perfis e ações da demonstração.
 
 const MENU = [
-  ['', [['overview', 'Visão geral', 'painel'], ['contexto', 'Antes e depois', 'troca']]],
-  ['Compras', [['inventory', 'Estoque & Compras', 'caixa'], ['alerts', 'Motor de alertas', 'sino']]],
-  ['Comercial', [['customers', 'Clientes & Churn', 'pessoas'], ['retention', 'Retenção', 'retorno'], ['crm', 'CRM unificado', 'ficha'], ['commerce', 'E-commerce', 'carrinho']]],
-  ['Logística', [['logistics', 'Painel logístico', 'caminhao'], ['routing', 'Roteirização', 'rota'], ['tracking', 'Telemetria & Geofence', 'alvo']]],
-  ['Financeiro', [['finance', 'Painel financeiro', 'dinheiro'], ['conciliation', 'Conciliação', 'ligar'], ['payments', 'PIX & Baixas', 'qr']]],
-  ['Governança', [['audit', 'Auditoria', 'escudo']]],
-  ['Implantação', [['roadmap', 'Roadmap', 'calendario'], ['foundation', 'Integrações', 'ligar'], ['pipeline', 'Dados do SANTRI', 'dados'], ['golive', 'Testes & Virada', 'bandeira']]],
+  ['', [['overview', 'Visão geral', 'painel'], ['contexto', 'Antes e depois', 'troca'], ['simulador', 'Quanto custa hoje', 'dinheiro'], ['fase1', 'Próximo passo', 'bandeira']]],
+  ['Compras', [['inventory', 'Estoque & Compras', 'caixa'], ['alerts', 'Regras de alerta', 'sino']]],
+  ['Comercial', [['customers', 'Clientes em risco', 'pessoas'], ['retention', 'Quem contatar', 'retorno'], ['crm', 'Carteira e vendas', 'ficha'], ['commerce', 'Loja online', 'carrinho']]],
+  ['Logística', [['logistics', 'Painel de entregas', 'caminhao'], ['routing', 'Rotas do dia', 'rota'], ['tracking', 'Aviso de chegada', 'alvo']]],
+  ['Financeiro', [['finance', 'Painel financeiro', 'dinheiro'], ['conciliation', 'Conciliação', 'ligar'], ['payments', 'PIX e recebimentos', 'qr']]],
+  ['Segurança', [['audit', 'Registro de ações', 'escudo']]],
+  ['Implantação', [['roadmap', 'Etapas do projeto', 'calendario'], ['foundation', 'Integrações e segurança', 'ligar'], ['pipeline', 'Dados do SANTRI', 'dados'], ['golive', 'Testes e início', 'ok']]],
 ];
+
+const FAIXAS = {
+  demo: '<b>Demonstração</b><span>Dados fictícios, sem conexão com sistemas reais</span>',
+  proposta: '<b>Proposta</b><span>Ilustração; depende do mapeamento e das integrações</span>',
+  estimativa: '<b>Estimativa</b><span>Baseada nos números informados; não é garantia de resultado</span>',
+};
 
 const $ = seletor => document.querySelector(seletor);
 let telaAtual = 'overview';
@@ -55,9 +61,7 @@ function desenhar() {
   const tela = telas[telaAtual];
   $('#page-title').textContent = tela.titulo;
   $('#faixa').className = `faixa ${tela.tipo}`;
-  $('#faixa').innerHTML = tela.tipo === 'demo'
-    ? '<b>Demonstração</b><span>Dados fictícios, sem conexão com sistemas reais</span>'
-    : '<b>Proposta</b><span>Ilustração com dados fictícios; depende das integrações</span>';
+  $('#faixa').innerHTML = FAIXAS[tela.tipo];
   const chave = `${estado.perfil}/${telaAtual}`;
   const entrando = chave !== telaDesenhada;
   const anteriores = entrando ? [] : valoresIndicadores();
@@ -163,7 +167,7 @@ const acoes = {
   exportar() {
     if (estado.perfil !== 'Diretoria') {
       auditar('Tentou exportar a carteira de clientes', 'Bloqueado');
-      return { erro: 'Exportação bloqueada. A tentativa foi registrada na auditoria.' };
+      return { erro: 'Exportação bloqueada. A tentativa foi registrada.' };
     }
     baixarCarteira();
     auditar('Exportou a carteira de clientes');
@@ -176,7 +180,7 @@ const acoes = {
     e.notificacoes += 1;
     e.disparos.unshift({ texto: `Relatório: ${plural(total, 'item', 'itens')} com ${e.limiteDias} dias ou mais sem giro`, detalhe: 'E-mail simulado', hora: hora() });
     auditar('Enviou relatório de estoque a Compras');
-    return 'Envio do relatório simulado. Veja em Motor de alertas.';
+    return 'Envio do relatório simulado. Veja em Regras de alerta.';
   },
 
   criarTarefa(nome) {
@@ -190,16 +194,16 @@ const acoes = {
   geofence(id) {
     const rota = estado.rotas.find(r => r.id === Number(id));
     if (!rota || rota.status === 'Aprovar') return null;
-    if (rota.status === 'Geofence') {
+    if (rota.status === 'Cliente avisado') {
       estado.duplicidadesBloqueadas += 1;
       auditar(`Evento repetido ignorado: rota ${rota.id}`);
       return `O cliente da rota ${rota.id} já foi avisado. Nenhum novo aviso enviado.`;
     }
-    rota.status = 'Geofence';
+    rota.status = 'Cliente avisado';
     estado.ultimaChegada = rota.id;
     estado.animarChegada = true;
     estado.notificacoes.unshift({ hora: hora(), evento: `Rota ${rota.id} no raio de 2 km`, canal: 'WhatsApp', destino: 'Cliente da próxima parada', status: 'Entregue' });
-    auditar(`Geofence acionado: rota ${rota.id}`);
+    auditar(`Cliente avisado da chegada: rota ${rota.id}`);
     return { ok: `Rota ${rota.id} chegando. Aviso ao cliente simulado.`, mostrar: '.mapa' };
   },
 
@@ -259,8 +263,8 @@ const formularios = {
     const cliente = clientesVisiveis().find(c => c.nome === dados.get('cliente'));
     if (!cliente) return null;
     estado.followups.unshift({ hora: hora(), cliente: cliente.nome, canal: dados.get('canal'), vendedor: cliente.vendedor });
-    auditar(`Registrou follow-up: ${cliente.nome}`);
-    return 'Follow-up registrado.';
+    auditar(`Registrou contato: ${cliente.nome}`);
+    return 'Contato registrado.';
   },
 
   enviarRotas(dados) {
@@ -268,7 +272,7 @@ const formularios = {
     if (!ids.length) return { erro: 'Selecione ao menos uma rota.' };
     estado.rotas.filter(r => ids.includes(r.id) && r.status === 'Aprovar').forEach(r => { r.status = 'Em rota'; });
     auditar(`Enviou à COBLI: ${ids.length === 1 ? 'rota' : 'rotas'} ${ids.join(', ')}`);
-    return `${plural(ids.length, 'rota enviada', 'rotas enviadas')} na simulação. Acompanhe em Telemetria & Geofence.`;
+    return `${plural(ids.length, 'rota enviada', 'rotas enviadas')} na simulação. Acompanhe em Aviso de chegada.`;
   },
 
   comprar(dados) {
@@ -336,6 +340,20 @@ document.addEventListener('click', e => {
   else abrir(alvo.dataset.view || alvo.dataset.ir);
 });
 
+// Simulador: recalcula a cada tecla, sem redesenhar os campos para não perder o foco.
+document.addEventListener('input', e => {
+  const nome = e.target.dataset.sim;
+  if (!nome) return;
+  const valor = Number(e.target.value.replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+  const percentual = ['juros', 'liberar', 'retorno', 'reduzRetorno', 'reduzHoras'].includes(nome);
+  estado.simulador[nome] = Math.min(valor, percentual ? 100 : 999999999);
+  $('#resultado').innerHTML = telas.simulador.resultado();
+});
+document.addEventListener('focusin', e => { if (e.target.dataset.sim) e.target.select(); });
+document.addEventListener('focusout', e => {
+  if (e.target.dataset.sim) e.target.value = numero(estado.simulador[e.target.dataset.sim]);
+});
+
 document.addEventListener('submit', e => {
   const nome = e.target.dataset.form;
   if (!nome) return;
@@ -344,7 +362,9 @@ document.addEventListener('submit', e => {
   processar(e.submitter || e.target.querySelector('[type="submit"]'), () => formularios[nome](dados));
 });
 
-document.addEventListener('keydown', e => { if (e.key === 'Escape') menuAberto(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') menuAberto(false);
+  if (e.key === 'Enter' && e.target.dataset.sim) e.target.blur(); // fecha o teclado do celular
+ });
 
 window.addEventListener('popstate', e => {
   menuAberto(false);
