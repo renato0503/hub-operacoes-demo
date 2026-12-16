@@ -70,6 +70,7 @@ const roteiro = {
     if (!feito && alvo && !alvo.disabled) alvo.classList.add('pulsar');
     const ultimo = this.indice === PASSOS.length - 1;
     caixa.innerHTML = `
+      <div class="roteiro-progresso" aria-hidden="true">${PASSOS.map((_, i) => `<i class="${i <= this.indice ? 'feito' : ''}"></i>`).join('')}</div>
       <div class="roteiro-topo"><small>${this.indice + 1} de ${PASSOS.length} · ${passo.perfil}</small>
         <button type="button" data-roteiro="sair" aria-label="Sair do roteiro">${icone('fechar')}</button></div>
       <b>${passo.titulo}</b><p>${feito && passo.depois ? passo.depois : passo.antes}</p>

@@ -13,10 +13,13 @@ const MENU = [
 const $ = seletor => document.querySelector(seletor);
 let telaAtual = 'overview';
 let temporizadorAviso;
+let telaDesenhada = '';
+let ocupado = false;
+const semMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function avisar(mensagem, erro = false) {
   const toast = $('#toast');
-  toast.textContent = mensagem;
+  toast.innerHTML = `${icone(erro ? 'atencao' : 'ok')}<span>${texto(mensagem)}</span>`;
   toast.classList.toggle('erro', erro);
   toast.classList.add('show');
   clearTimeout(temporizadorAviso);
@@ -27,14 +30,44 @@ function auditar(acao, resultado = 'Permitido') {
   estado.auditoria.unshift({ hora: hora(), perfil: estado.perfil, acao, resultado });
 }
 
+const valoresIndicadores = () => [...document.querySelectorAll('.kpi-value')].map(el => el.dataset.final || el.textContent);
+
+// Conta do zero até o valor, mantendo prefixo, sufixo e casas decimais.
+function contar(el) {
+  const final = el.textContent;
+  const partes = final.match(/^(\D*)([\d.]+)(?:,(\d+))?(.*)$/);
+  if (!partes || semMovimento()) return;
+  el.dataset.final = final;
+  const [, antes, inteiro, decimais = '', depois] = partes;
+  const alvo = Number(`${inteiro.replace(/\./g, '')}.${decimais || 0}`);
+  const casas = { minimumFractionDigits: decimais.length, maximumFractionDigits: decimais.length };
+  const inicio = performance.now();
+  const quadro = t => {
+    if (!el.isConnected) return;
+    const p = Math.min(1, Math.max(0, (t - inicio) / 700));
+    el.textContent = p < 1 ? antes + (alvo * (1 - (1 - p) ** 3)).toLocaleString('pt-BR', casas) + depois : final;
+    if (p < 1) requestAnimationFrame(quadro);
+  };
+  requestAnimationFrame(quadro);
+}
+
 function desenhar() {
   const tela = telas[telaAtual];
   $('#page-title').textContent = tela.titulo;
   $('#faixa').className = `faixa ${tela.tipo}`;
   $('#faixa').innerHTML = tela.tipo === 'demo'
-    ? '<b>Demonstração</b> Navegável, com dados fictícios e sem conexão com sistemas reais.'
-    : '<b>Proposta</b> Tela ilustrativa, com dados fictícios. Depende do mapeamento e das integrações.';
+    ? '<b>Demonstração</b><span>Dados fictícios, sem conexão com sistemas reais</span>'
+    : '<b>Proposta</b><span>Ilustração com dados fictícios; depende das integrações</span>';
+  const chave = `${estado.perfil}/${telaAtual}`;
+  const entrando = chave !== telaDesenhada;
+  const anteriores = entrando ? [] : valoresIndicadores();
   $('#view').innerHTML = tela.html();
+  $('#view').classList.toggle('entrando', entrando);
+  telaDesenhada = chave;
+  document.querySelectorAll('.kpi-value').forEach((el, i) => {
+    if (entrando) contar(el);
+    else if (anteriores[i] !== el.textContent) el.classList.add('mudou');
+  });
   document.querySelectorAll('.nav-item').forEach(b => {
     const ativo = b.dataset.view === telaAtual;
     b.classList.toggle('active', ativo);
@@ -54,8 +87,8 @@ function posicionarCaminhao() {
     const { x, y } = trajeto.getPointAtLength(total * p);
     caminhao.setAttribute('transform', `translate(${x} ${y})`);
   };
-  const fim = estado.ultimaChegada ? 0.93 : 0.4;
-  const animar = estado.animarChegada && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fim = estado.ultimaChegada ? 0.955 : 0.4;
+  const animar = estado.animarChegada && !semMovimento();
   estado.animarChegada = false;
   if (!animar) { mover(fim); return; }
   const inicio = performance.now();
@@ -141,7 +174,7 @@ const acoes = {
     const e = estado.estoque;
     const total = e.itens.filter(i => i.dias >= e.limiteDias).length;
     e.notificacoes += 1;
-    e.disparos.unshift({ texto: `Relatório: ${total} item(ns) acima de ${e.limiteDias} dias`, detalhe: 'E-mail simulado', hora: hora() });
+    e.disparos.unshift({ texto: `Relatório: ${plural(total, 'item', 'itens')} com ${e.limiteDias} dias ou mais sem giro`, detalhe: 'E-mail simulado', hora: hora() });
     auditar('Enviou relatório de estoque a Compras');
     return 'Envio do relatório simulado. Veja em Motor de alertas.';
   },
@@ -234,8 +267,8 @@ const formularios = {
     const ids = dados.getAll('rota').map(Number);
     if (!ids.length) return { erro: 'Selecione ao menos uma rota.' };
     estado.rotas.filter(r => ids.includes(r.id) && r.status === 'Aprovar').forEach(r => { r.status = 'Em rota'; });
-    auditar(`Enviou à COBLI: rota(s) ${ids.join(', ')}`);
-    return `${ids.length} rota(s) enviada(s) na simulação. Acompanhe em Telemetria & Geofence.`;
+    auditar(`Enviou à COBLI: ${ids.length === 1 ? 'rota' : 'rotas'} ${ids.join(', ')}`);
+    return `${plural(ids.length, 'rota enviada', 'rotas enviadas')} na simulação. Acompanhe em Telemetria & Geofence.`;
   },
 
   comprar(dados) {
@@ -271,6 +304,25 @@ function executar(resultado) {
   if (resultado.mostrar) $(resultado.mostrar)?.scrollIntoView({ block: 'center' });
 }
 
+// Mostra o botão trabalhando por um instante. Se a pessoa sair da tela, a ação é cancelada.
+function processar(botao, acao) {
+  if (ocupado) return;
+  const concluir = () => {
+    const { acao: nome, valor } = botao?.dataset || {};
+    executar(acao());
+    if (nome) document.querySelector(`[data-acao="${nome}"][data-valor="${CSS.escape(valor)}"]`)?.focus({ preventScroll: true });
+  };
+  if (!botao || semMovimento()) { concluir(); return; }
+  const origem = telaDesenhada;
+  ocupado = true;
+  botao.classList.add('processando');
+  botao.setAttribute('aria-busy', 'true');
+  setTimeout(() => {
+    ocupado = false;
+    if (telaDesenhada === origem && botao.isConnected) concluir();
+  }, 500);
+}
+
 document.addEventListener('click', e => {
   const alvo = e.target.closest('[data-view], [data-ir], [data-acao], [data-roteiro], [data-menu]');
   if (!alvo) return;
@@ -280,7 +332,7 @@ document.addEventListener('click', e => {
     passos[alvo.dataset.roteiro]();
     return;
   }
-  if (alvo.dataset.acao) executar(acoes[alvo.dataset.acao](alvo.dataset.valor));
+  if (alvo.dataset.acao) processar(alvo, () => acoes[alvo.dataset.acao](alvo.dataset.valor));
   else abrir(alvo.dataset.view || alvo.dataset.ir);
 });
 
@@ -288,7 +340,8 @@ document.addEventListener('submit', e => {
   const nome = e.target.dataset.form;
   if (!nome) return;
   e.preventDefault();
-  executar(formularios[nome](new FormData(e.target)));
+  const dados = new FormData(e.target);
+  processar(e.submitter || e.target.querySelector('[type="submit"]'), () => formularios[nome](dados));
 });
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') menuAberto(false); });

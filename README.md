@@ -26,7 +26,7 @@ python -m http.server 8080 --bind 127.0.0.1
 | `js/roteiro.js` | Passos da apresentação guiada |
 | `js/icones.js` | Ícones em SVG |
 | `sw.js` e `manifest.webmanifest` | Instalação no celular e uso sem internet |
-| `assets/` | Logo e ícones |
+| `assets/` | Logo, ícones e fonte Manrope (licença OFL) |
 
 ## Como funciona
 

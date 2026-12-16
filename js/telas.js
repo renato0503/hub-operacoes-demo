@@ -6,6 +6,7 @@ const reais = (v, casas = 0) => v.toLocaleString('pt-BR', {
   style: 'currency', currency: 'BRL', minimumFractionDigits: casas, maximumFractionDigits: casas,
 });
 const numero = v => v.toLocaleString('pt-BR');
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const texto = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Componentes
@@ -38,8 +39,8 @@ const aviso = (simbolo, titulo, detalhe) => `
 const fluxo = (...passos) => `<div class="flow">${passos.map(p => `<span>${p}</span>`).join('<i aria-hidden="true">→</i>')}</div>`;
 const botao = (rotulo, acao, { valor = '', secundario = false, desativado = false } = {}) => `
   <button type="button" class="action ${secundario ? 'secondary' : ''}" data-acao="${acao}" data-valor="${texto(valor)}" ${desativado ? 'disabled' : ''}>${rotulo}</button>`;
-const atalho = (rotulo, tela) => (podeVer(tela) ? `<button type="button" class="link-btn" data-ir="${tela}">${rotulo} →</button>` : '');
-const barra = (rotulo, pct, valor, cor = 'var(--blue)') => `
+const atalho = (rotulo, tela) => (podeVer(tela) ? `<button type="button" class="link-btn" data-ir="${tela}">${rotulo} <i aria-hidden="true">→</i></button>` : '');
+const barra = (rotulo, pct, valor, cor = 'var(--azul)') => `
   <div class="bar-row"><span>${rotulo}</span><div class="bar"><i style="width:${pct}%;background:${cor}"></i></div><b>${valor}</b></div>`;
 const mapa = () => `
   <svg class="mapa ${estado.ultimaChegada ? 'chegou' : ''}" viewBox="0 0 600 270" role="img" aria-label="Mapa ilustrativo: caminhão a caminho do cliente">
@@ -47,7 +48,7 @@ const mapa = () => `
     <path class="rio" d="M-10 235C120 190 200 265 330 232S520 215 610 250V280H-10z"/>
     <path class="rua" d="M0 60H600M0 130H600M0 195H600M90 0V215M210 0V225M330 0V225M450 0V215M540 0V225"/>
     <path class="trajeto" id="trajeto" d="M90 195V130H210V60H330V130H450V60H540"/>
-    <circle class="cerca" cx="540" cy="60" r="56"/>
+    <circle class="onda" cx="540" cy="60" r="56"/><circle class="cerca" cx="540" cy="60" r="56"/>
     <circle class="parada" cx="210" cy="95" r="6"/><circle class="parada" cx="330" cy="95" r="6"/>
     <circle class="loja" cx="90" cy="195" r="9"/><text x="106" y="215">Loja</text>
     <circle class="cliente" cx="540" cy="60" r="9"/><text x="540" y="36" text-anchor="middle">Cliente</text>
@@ -117,18 +118,18 @@ const telas = {
     html() {
       const prioridades = [
         ['inventory', aviso('atencao', '12 itens sem giro há 180+ dias', 'Compras')],
-        ['routing', aviso('rota', `${rotasPendentes().length} rotas aguardando aprovação`, 'Logística')],
-        ['customers', aviso('pessoas', `${clientesVisiveis().filter(c => riscoChurn(c) === 'Alto').length} cliente(s) da fila em risco alto`, 'Comercial')],
+        ['routing', aviso('rota', `${plural(rotasPendentes().length, 'rota', 'rotas')} aguardando aprovação`, 'Logística')],
+        ['customers', aviso('pessoas', `${plural(clientesVisiveis().filter(c => riscoChurn(c) === 'Alto').length, 'cliente', 'clientes')} da fila em risco alto`, 'Comercial')],
         ['conciliation', aviso('ligar', `${estado.financeiro.excecoes} exceções na conciliação`, 'Financeiro')],
       ].filter(([tela]) => podeVer(tela)).map(([, html]) => html);
       const estoque = podeVer('inventory') ? cartao('Saúde do estoque',
-        barra('Giro saudável', 61, 'R$ 784 mil', 'var(--green)')
-        + barra('Atenção (30–90 dias)', 24, 'R$ 312 mil', 'var(--orange)')
-        + barra('Parado (90+ dias)', 14, 'R$ 184 mil', 'var(--red)'),
+        barra('Giro saudável', 61, 'R$ 784 mil', 'var(--verde)')
+        + barra('Atenção (30–90 dias)', 24, 'R$ 312 mil', 'var(--ambar)')
+        + barra('Parado (90+ dias)', 14, 'R$ 184 mil', 'var(--erro)'),
         { extra: atalho('Ver análise', 'inventory') }) : '';
-      const alertas = cartao('Prioridades', prioridades.join(''), { extra: selo(`${prioridades.length} ponto(s)`, 'warn') });
+      const alertas = cartao('Prioridades', prioridades.join(''), { extra: selo(plural(prioridades.length, 'ponto', 'pontos'), 'warn') });
       const convite = estado.perfil === 'Diretoria' ? `<div class="convite"><div><h2>Conheça em 5 minutos</h2><p>Sete passos, do bloqueio de uma exportação ao aviso de entrega.</p></div>
-        <button type="button" class="action" data-roteiro="iniciar">${icone('play')}Iniciar apresentação</button></div>` : '';
+        <button type="button" class="action destaque" data-roteiro="iniciar">${icone('play')}Iniciar apresentação</button></div>` : '';
       return convite + kpis(...indicadoresVisaoGeral[estado.perfil]())
         + (estoque ? colunas(estoque, alertas) : alertas)
         + cartao('Atividade recente', tabelaAuditoria(auditoriaVisivel().slice(0, 4)), { extra: atalho('Abrir auditoria', 'audit') });
@@ -142,11 +143,12 @@ const telas = {
       + aviso('atencao', 'Arquivos que circulam', 'Cada cópia sai do controle da empresa')
       + aviso('atencao', 'Setores que não se falam', 'A mesma informação é digitada mais de uma vez')
       + aviso('atencao', 'Problemas vistos tarde', 'Estoque parado e clientes que somem em silêncio'))}${cartao('Com o Hub',
-      `<div class="hub"><span>SANTRI</span><b>Hub de Operações</b><span>COBLI</span></div>`
+      `<div class="hub"><span>SANTRI</span><i></i><b>Hub de Operações</b><i></i><span>COBLI</span></div>`
       + aviso('ok', 'Acesso por função', 'Cada pessoa vê o que precisa, e as ações ficam registradas')
       + aviso('ok', 'Uma base para todos', 'Compras, comercial, logística e financeiro conectados')
       + aviso('ok', 'Alertas antes do prejuízo', 'O sistema avisa e a equipe decide'))}</div>`
-      + cartao('O que não muda', fluxo('O SANTRI continua', 'A COBLI continua', 'A implantação é por etapas')),
+      + cartao('O que não muda', aviso('ok', 'O SANTRI e a COBLI continuam', 'Nenhum dos dois precisa ser trocado')
+        + aviso('ok', 'A operação não para', 'A implantação é feita por etapas, setor por setor')),
   },
 
   inventory: {
@@ -203,8 +205,8 @@ const telas = {
     html() {
       const clientes = [...clientesVisiveis()].sort((a, b) => scoreChurn(b) - scoreChurn(a));
       const saude = perfilAtual().carteira ? '' : cartao('Saúde da carteira',
-        barra('Ativo', 68, '68%', 'var(--green)') + barra('Atenção', 19, '19%', 'var(--orange)')
-        + barra('Risco alto', 9, '9%', 'var(--red)') + barra('Inativo', 4, '4%', '#8b98aa'), { sub: '1.246 clientes de exemplo' });
+        barra('Ativo', 68, '68%', 'var(--verde)') + barra('Atenção', 19, '19%', 'var(--ambar)')
+        + barra('Risco alto', 9, '9%', 'var(--erro)') + barra('Inativo', 4, '4%', '#8b98aa'), { sub: '1.246 clientes de exemplo' });
       return cartao('Quem contatar primeiro', tabela(['Cliente', 'Score', 'Última compra', 'Receita anual', 'Responsável', 'Tarefa'],
         clientes.map(c => [texto(c.nome), selo(`${scoreChurn(c)}/100`, riscoChurn(c) === 'Alto' ? 'risk' : 'warn'), `Há ${c.dias} dias`,
           reais(c.receita), c.vendedor, c.tarefa ? selo('Tarefa criada') : botao('Criar tarefa', 'criarTarefa', { valor: c.nome, secundario: true })])),
@@ -265,7 +267,7 @@ const telas = {
     ) + colunas(
       cartao('Do pedido à entrega', mapa() + fluxo('SANTRI', 'Roteirização', 'COBLI', 'Geofence'), { extra: atalho('Aprovar rotas', 'routing') }),
       cartao('Situação agora', aviso('ok', '18 entregas concluídas', 'Hoje · 92% no prazo')
-        + aviso('caminhao', `${rotasEmCurso().length} rota(s) em deslocamento`, 'Posição ilustrativa')
+        + aviso('caminhao', `${plural(rotasEmCurso().length, 'rota', 'rotas')} em deslocamento`, 'Posição ilustrativa')
         + aviso('atencao', '1 ocorrência em análise', 'Rota 475 · cliente ausente'), { extra: atalho('Acompanhar', 'tracking') }),
     ),
   },
@@ -277,9 +279,9 @@ const telas = {
       kpi('Rotas a aprovar', rotasPendentes().length, 'Agrupadas por região'),
       kpi('Ocupação média', `${Math.round(estado.rotas.reduce((s, r) => s + r.carga, 0) / estado.rotas.length)}%`, 'Da capacidade dos caminhões'),
       kpi('Paradas previstas', estado.rotas.reduce((s, r) => s + r.paradas, 0), 'Nas rotas abaixo'),
-    ) + `<form data-form="enviarRotas">${cartao('Rotas do dia', tabela(['Enviar', 'Rota', 'Região', 'Paradas', 'Carga', 'Janela', 'Status'],
-      estado.rotas.map(r => [r.status === 'Aprovar' ? `<input type="checkbox" name="rota" value="${r.id}" checked aria-label="Selecionar rota ${r.id}">` : '—',
-        r.id, r.regiao, r.paradas, `${r.carga}%`, r.janela, selo(r.status)])),
+    ) + `<form data-form="enviarRotas">${cartao('Rotas do dia', tabela(['Rota', 'Região', 'Paradas', 'Carga', 'Janela', 'Status', 'Enviar'],
+      estado.rotas.map(r => [`Rota ${r.id}`, r.regiao, r.paradas, `${r.carga}%`, r.janela, selo(r.status),
+        r.status === 'Aprovar' ? `<input type="checkbox" name="rota" value="${r.id}" checked aria-label="Selecionar rota ${r.id}">` : 'Enviada'])),
       { extra: `<button class="action" type="submit" ${rotasPendentes().length ? '' : 'disabled'}>Enviar selecionadas à COBLI</button>`, sub: 'O envio é simulado. Rotas enviadas aparecem em Telemetria & Geofence.' })}</form>`,
   },
 
@@ -293,7 +295,7 @@ const telas = {
     ) + colunas(
       cartao('Acompanhamento', mapa() + conversa(), { sub: 'O círculo é o raio de 2 km em volta do cliente.', extra: estado.ultimaChegada ? selo(`Rota ${estado.ultimaChegada}`) : '' }),
       cartao('Simular chegada', [...rotasEmCurso(), ...estado.rotas.filter(r => r.status === 'Geofence')].map(r => `<div class="linha-acao"><span><b>Rota ${r.id}</b> ${selo(r.status)}</span>${botao('Caminhão se aproxima', 'geofence', { valor: r.id, secundario: true })}</div>`).join(''),
-        { sub: 'Clique duas vezes na mesma rota: o cliente recebe um único aviso.' }),
+        { sub: 'Repita na mesma rota: o cliente recebe um único aviso.' }),
     ) + cartao('Avisos ao cliente', tabela(['Horário', 'Evento', 'Canal', 'Destinatário', 'Status'],
       estado.notificacoes.map(n => [n.hora, n.evento, n.canal, texto(n.destino), selo(n.status)]))),
   },
